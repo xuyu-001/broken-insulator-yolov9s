@@ -1,0 +1,5 @@
+ultralytics==8.4.210
+numpy
+Pillow
+PyYAML
+requests

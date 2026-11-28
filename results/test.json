@@ -1,0 +1,20 @@
+{
+  "split": "test",
+  "images": 304,
+  "boxes": 226,
+  "seed": 42,
+  "box": {
+    "precision": 0.9391943042552074,
+    "recall": 0.8407079646017699,
+    "mAP50": 0.9088980979371278,
+    "mAP50_95": 0.5106516828888982
+  },
+  "image": {
+    "threshold": 0.14,
+    "sensitivity": 0.95625,
+    "specificity": 0.9375,
+    "false_positive_rate": 0.0625,
+    "f1": 0.95031
+  },
+  "source": "固定测试划分的训练归档和模型卡。"
+}
