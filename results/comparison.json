@@ -1,0 +1,27 @@
+{
+  "dataset": "ModelScope insulator_data, broken-only labels",
+  "seed": 42,
+  "split": "test",
+  "epochs": 100,
+  "images": 304,
+  "box": {
+    "YOLOv8n": {
+      "mAP50": 0.8811956567621704,
+      "mAP50_95": 0.46931713196655156
+    },
+    "YOLOv9s": {
+      "precision": 0.9391943042552074,
+      "recall": 0.8407079646017699,
+      "mAP50": 0.9088980979371278,
+      "mAP50_95": 0.5106516828888982
+    }
+  },
+  "image": {
+    "selected_on": "val",
+    "threshold": 0.14,
+    "TP": 153,
+    "FN": 7,
+    "FP": 9,
+    "TN": 135
+  }
+}
