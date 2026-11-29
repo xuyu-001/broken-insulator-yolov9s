@@ -1,4 +1,4 @@
-# 绝缘子破损检测 · YOLOv9s
+# broken-insulator-yolov9s（YOLOv9s绝缘子破损检测）
 
 巡检照片里可能有完整的绝缘子，也可能有局部破损。这套单阶段检测器直接在原图上输出破损区域的边框，并用整张图中最高的框置信度决定是否提示复核。
 
@@ -64,3 +64,10 @@ python scripts/evaluate.py --weights weights/broken_insulator_yolov9s_best.pt --
 ---
 
 **分享缘起**　代码编写、实验运行和结果整理主要由 AI 完成。出于个人兴趣把过程留下来，希望能给正在做小型检测课题的人，一种从标注走到告警的做法。
+
+## 发布下载
+
+当前整理版提供完整代码包、仓库内随附的模型与结果，以及 SHA256 校验文件。
+
+- [GitHub Releases](https://github.com/xuyu-001/broken-insulator-yolov9s/releases)
+- [自建 Git Releases](https://git.xuyu001.work/xuyu/broken-insulator-yolov9s/releases)
