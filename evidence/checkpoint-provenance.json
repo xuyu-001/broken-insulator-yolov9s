@@ -1,0 +1,10 @@
+{
+  "optimized_sha256": "a5b457143d954ab73357f3531fdfd3c7f3a3ddef147ccfda57313af25b45dac8",
+  "optimized_bytes": 15255832,
+  "source_optimized_sha256": "2ac4e5078b0f31dd4c135eb66375d5c7b26094890a45b049df6161a03ed21ec8",
+  "baseline_sha256": "3b25e6a20b521d7437b2a6f862a7c33536f191d9b141b96f763f12cb308c36a6",
+  "baseline_bytes": 15170049,
+  "baseline_tensor_parity": "pass",
+  "optimized_tensor_parity": "pass",
+  "anonymous_checkpoint_metadata": "pass"
+}

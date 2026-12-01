@@ -11,3 +11,8 @@ experiments/
 /data/raw/
 /data/processed/
 /models/pretrained/
+reports/
+outputs/detection/run-*/
+tmp/
+weights/*.onnx
+weights/*.engine

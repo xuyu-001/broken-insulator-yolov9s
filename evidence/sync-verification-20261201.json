@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-01",
+  "purpose": "Verify synchronized portable release; no new optimization search",
+  "environment": {
+    "python": "3.12.14",
+    "ultralytics": "8.4.210",
+    "torch": "2.15.0+cpu",
+    "device": "Intel Core i5-12400F CPU"
+  },
+  "dataset": {
+    "source": "ModelScope yxizhong/insulator_data",
+    "split": "test",
+    "images": 304,
+    "boxes": 226,
+    "positive_images": 160,
+    "negative_images": 144,
+    "included": false
+  },
+  "optimized": {
+    "weights": "weights/broken_insulator_yolov9s_optimized.pt",
+    "imgsz": 832,
+    "views": 8,
+    "fusion_iou": 0.75,
+    "metrics": {
+      "metrics/precision(B)": 0.9246771687903877,
+      "metrics/recall(B)": 0.8691156620295214,
+      "metrics/mAP50(B)": 0.9272024792756667,
+      "metrics/mAP50-95(B)": 0.5407930887888228,
+      "metrics/mAP50-100(B)": 0.4916300807171117,
+      "metrics/AP100(B)": 0,
+      "fitness": 0.4916300807171117
+    }
+  },
+  "baseline": {
+    "weights": "weights/broken_insulator_yolov9s_best.pt",
+    "imgsz": 640,
+    "views": 1,
+    "metrics": {
+      "metrics/precision(B)": 0.939194500900886,
+      "metrics/recall(B)": 0.8407079646017699,
+      "metrics/mAP50(B)": 0.9088980979371278,
+      "metrics/mAP50-95(B)": 0.5106516828888982,
+      "metrics/mAP50-100(B)": 0.46422880262627103,
+      "metrics/AP100(B)": 0,
+      "fitness": 0.46422880262627103
+    }
+  },
+  "map50_100_gain_percentage_points": 2.740127809084064,
+  "commands": [
+    "python scripts/evaluate.py --profile optimized --data datasets/broken_insulator_yolo/data.yaml --device cpu --skip-binary --output reports/optimized.json",
+    "python scripts/evaluate.py --profile baseline --data datasets/broken_insulator_yolo/data.yaml --device cpu --skip-binary --output reports/baseline.json"
+  ],
+  "limitations": [
+    "Same previously explored test split; not new independent confirmation",
+    "Single seed; no uncertainty estimate",
+    "Box metrics only; optimized image-level thresholds and scores not recalibrated",
+    "CPU timing omitted from comparison because other QA processes overlapped"
+  ],
+  "training_smoke": {
+    "status": "pass",
+    "epochs": 1,
+    "fraction": 0.003,
+    "imgsz": 64,
+    "batch": 2,
+    "device": "cpu",
+    "workers": 0,
+    "seed": 42,
+    "scope": "Training, custom validation metric and checkpoint save only; not a performance experiment"
+  }
+}

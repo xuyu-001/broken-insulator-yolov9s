@@ -6,8 +6,12 @@ import json
 from pathlib import Path
 
 import numpy as np
+import torch
 import yaml
 from ultralytics import YOLO
+
+from map50_100 import IOU_THRESHOLDS, Map100Validator
+from optimization import BASELINE, CONFIG, OPTIMIZED, FusionPredictor, FusionValidator, select_device
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -18,10 +22,11 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Evaluate box metrics and image-level broken-insulator recognition."
     )
-    parser.add_argument("--weights", type=Path, required=True)
+    parser.add_argument("--profile", choices=["optimized", "baseline"], default="optimized")
+    parser.add_argument("--weights", type=Path)
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
     parser.add_argument("--split", choices=["val", "test"], default="test")
-    parser.add_argument("--imgsz", type=int, default=640)
+    parser.add_argument("--imgsz", type=int)
     parser.add_argument("--batch", type=int, default=8)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--workers", type=int, default=0)
@@ -101,6 +106,7 @@ def score_images(
     label_dir: Path,
     imgsz: int,
     device: str,
+    optimized: bool = False,
 ) -> tuple[list[Path], np.ndarray, np.ndarray]:
     images = sorted(
         path
@@ -119,10 +125,11 @@ def score_images(
     )
     results = model.predict(
         source=[str(path) for path in images],
+        predictor=FusionPredictor if optimized else None,
         imgsz=imgsz,
         device=device,
-        conf=0.001,
-        iou=0.6,
+        conf=CONFIG["candidate_conf"] if optimized else 0.001,
+        iou=CONFIG["nms_iou"] if optimized else 0.6,
         verbose=False,
         stream=True,
     )
@@ -141,7 +148,12 @@ def score_images(
 
 def main() -> None:
     args = parse_args()
-    weights = args.weights.expanduser().resolve()
+    optimized = args.profile == "optimized"
+    weights = (args.weights or (OPTIMIZED if optimized else BASELINE)).expanduser().resolve()
+    args.imgsz = args.imgsz or (CONFIG["imgsz"] if optimized else 640)
+    args.device = select_device(args.device)
+    if args.device == "cpu":
+        torch.set_num_threads(min(torch.get_num_threads(), 4))
     data = args.data.expanduser().resolve()
     if not weights.exists():
         raise SystemExit(f"Checkpoint not found: {weights}")
@@ -155,21 +167,31 @@ def main() -> None:
 
     model = YOLO(str(weights))
     metrics = model.val(
+        validator=FusionValidator if optimized else Map100Validator,
         data=str(data),
         split=args.split,
         imgsz=args.imgsz,
         batch=args.batch,
         device=args.device,
         workers=args.workers,
-        plots=True,
+        project=str(args.output.expanduser().resolve().parent / "evaluation_runs"),
+        name=args.split,
+        exist_ok=False,
+        plots=False,
         save_json=True,
-        conf=0.001,
-        iou=0.6,
+        conf=CONFIG["candidate_conf"] if optimized else 0.001,
+        iou=CONFIG["nms_iou"] if optimized else 0.6,
     )
     report: dict[str, object] = {
         "weights": project_path(weights),
+        "profile": args.profile,
+        "imgsz": args.imgsz,
+        "views": 8 if optimized else 1,
+        "fusion_iou": CONFIG["fusion_iou"] if optimized else None,
+        "speed_ms_per_image": {key: float(value) for key, value in metrics.speed.items()},
         "data": project_path(data),
         "split": args.split,
+        "iou_thresholds": IOU_THRESHOLDS,
         "box_metrics": {key: float(value) for key, value in metrics.results_dict.items()},
     }
 
@@ -179,7 +201,7 @@ def main() -> None:
         if not image_dir.exists():
             raise SystemExit(f"Evaluation image directory not found: {image_dir}")
         images, labels, scores = score_images(
-            model, image_dir, label_dir, args.imgsz, args.device
+            model, image_dir, label_dir, args.imgsz, args.device, optimized
         )
 
         thresholds = [round(value, 3) for value in np.linspace(0.01, 0.99, 99)]
@@ -188,7 +210,7 @@ def main() -> None:
             val_image_dir = dataset_root / str(data_config["val"])
             val_label_dir = dataset_root / "labels" / "val"
             _, val_labels, val_scores = score_images(
-                model, val_image_dir, val_label_dir, args.imgsz, args.device
+                model, val_image_dir, val_label_dir, args.imgsz, args.device, optimized
             )
             val_candidates = [
                 threshold_metrics(val_labels, val_scores, threshold) for threshold in thresholds

@@ -3,18 +3,26 @@
   "images": 304,
   "boxes": 226,
   "seed": 42,
+  "profile": "optimized",
+  "imgsz": 832,
+  "views": 8,
+  "checkpoint_sha256": "a5b457143d954ab73357f3531fdfd3c7f3a3ddef147ccfda57313af25b45dac8",
   "box": {
-    "precision": 0.9391943042552074,
-    "recall": 0.8407079646017699,
-    "mAP50": 0.9088980979371278,
-    "mAP50_95": 0.5106516828888982
+    "metrics/precision(B)": 0.9246771687903877,
+    "metrics/recall(B)": 0.8691156620295214,
+    "metrics/mAP50(B)": 0.9272024792756667,
+    "metrics/mAP50-95(B)": 0.5407930887888228,
+    "metrics/mAP50-100(B)": 0.4916300807171117,
+    "metrics/AP100(B)": 0,
+    "fitness": 0.4916300807171117
   },
   "image": {
-    "threshold": 0.14,
-    "sensitivity": 0.95625,
-    "specificity": 0.9375,
-    "false_positive_rate": 0.0625,
-    "f1": 0.95031
+    "status": "not_evaluated_for_optimized_profile",
+    "note": "0.14 is a display default, not a newly calibrated optimized alarm threshold"
   },
-  "source": "固定测试划分的训练归档和模型卡。"
+  "source": "evidence/sync-verification-20261201.json",
+  "limitations": [
+    "Single seed",
+    "Repeated test reuse during exploration; no independent confirmation"
+  ]
 }

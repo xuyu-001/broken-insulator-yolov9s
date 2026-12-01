@@ -1,73 +1,167 @@
 # broken-insulator-yolov9s（YOLOv9s绝缘子破损检测）
 
-巡检照片里可能有完整的绝缘子，也可能有局部破损。这套单阶段检测器直接在原图上输出破损区域的边框，并用整张图中最高的框置信度决定是否提示复核。
+本目录只保留 YOLOv9s 一种检测网络，支持检测、训练、评价和网络导出。默认检测已接入优化权重及八视图框融合。数据集、虚拟环境和历史训练过程不随包分发。
 
-**检测对象**　单类破损区域　·　**输入边长**　640 px　·　**随附权重**　seed 42
+## 首次运行与检测
 
-## 一处裂损怎样变成一次告警
+需要 Python 3.10 及以上。Windows 下用 VS Code 打开本目录，在终端运行：
 
-训练和使用模型时，需要回答两个不同的问题。训练标注描述「裂损在哪一小块」，巡检复核需要知道「这张照片是否值得打开」。两者之间的转换决定了该用什么数据训练，以及该看哪一项指标。
+```powershell
+.\setup_environment.ps1
+.\run_detection.ps1
+```
 
-1. **改训练目标。** 一张图可以既有绝缘子整串框，也有局部破损框。转换器按源类别名筛选，只把破损框重编号为类 0，坐标仍围住破损处。只有完整绝缘子的照片得到一个空标签文件，继续参加训练。这样模型既见到应该框住的局部，也见到外观相似但不应出框的瓷片。固定测试集有 144 张这样的负图，可以直接数出误报。[标签筛选与空标签](scripts/prepare_insulator_damage.py#L56)
-2. **比较检测器。** 两种检测器在同一测试划分上各训练 100 轮，seed 均为 42。YOLOv8n 的框 mAP50 / mAP50–95 为 **0.88120 / 0.46932**，YOLOv9s 为 **0.90890 / 0.51065**。严格指标相差 4.13 个百分点。这里比较的是两套检测器在这个任务上的表现，实验没有把差值进一步拆到某一层。[检测器对照](results/comparison.json)
-3. **把框聚合到图片。** 评估器先保留低至 0.001 的候选，经过 IoU 0.60 的 NMS 后取每张图最高的框分数，无框记 0。在 129 张验证图上遍历 0.01～0.99，取图像 F1 最大值，并列时优先准确率，得到 **0.14**。推理脚本已用这个阈值。例如一张图剩下分数 0.12、0.18 的两处候选，第二处会进入输出，这张图计一次告警。这个例子的分数只用于演示规则。[逐图打分](scripts/evaluate.py#L98) · [验证选阈值](scripts/evaluate.py#L185) · [单图推理](scripts/predict.py)
+安装脚本默认使用清华 PyPI 镜像。检测脚本自动选择 CUDA 或 CPU；本包未指定 CUDA 版 PyTorch，使用 GPU 前需自行安装与驱动匹配的版本。
 
-| 固定阈值 0.14，304 张测试图 | 提示复核 | 未提示 |
+把待检测图片放到 `input/images/`，检测结果在 `outputs/detection/run-时间/`，包括标框图片、YOLO 标签、`detections.json` 和 `inference_config.json`。目录附有 4 张样例图。也可双击 `run_detection.bat`。
+
+默认使用 `weights/broken_insulator_yolov9s_optimized.pt`，输入尺寸 832，显示阈值 0.14。优化流程以 0.001 保留候选框，再做融合，最后按显示阈值筛选。0.14 只是当前显示默认值，未重新校准为优化版的最佳图像级阈值。
+
+使用原始模型对照：
+
+```powershell
+.\run_detection.ps1 --profile baseline
+```
+
+基线配置为原始权重、640 输入、单视图、NMS IoU 0.6。指定自己的图片、权重或显示阈值：
+
+```powershell
+.\run_detection.ps1 --source .\input\images --conf 0.2
+```
+
+## 优化的核心
+
+网络结构仍为 YOLOv9s。改动在权重和检测过程：
+
+1. 将原始训练权重与一组 Sobol 参数微调后的权重按 75%:25% 插值，随包保存为优化权重。
+2. 输入由 640 提高到 832。
+3. 使用 1.0、0.92、0.83、0.75 四种尺度，每种做原图和水平翻转，共八个视图。
+4. 将框映射回原图，按置信度加权融合，NMS IoU 为 0.45，融合 IoU 为 0.75。
+
+配置在 `configs/optimized.json`，共享实现为 `scripts/optimization.py`。精度提高伴随明显计算开销，不能把整体提升归因于 Sobol 调参一项。
+
+## 训练位置和步骤
+
+数据集不包含在发布包中。先下载并转换：
+
+```powershell
+.\setup_data.ps1
+```
+
+数据来源为 ModelScope 的 `yxizhong/insulator_data`。脚本校验下载文件，保留 broken 框，统一成单类 `0: broken_insulator`，同时保留无破损框的负样本。
+
+默认数据目录为 `datasets/broken_insulator_yolo/`。共 1,600 张图像：训练 1,167 张、验证 129 张、测试 304 张；测试集有 160 张破损图、144 张负样本图、226 个破损框。原始训练集按 seed 42 分出验证集，原始验证集作为测试集。
+
+从预训练权重重新训练：
+
+```powershell
+.\run_training.ps1
+```
+
+训练入口为 `scripts/train.py`，默认初始化权重 `weights/yolov9s.pt`，100 轮上限、batch 8、640 输入、AdamW、lr0 0.003、seed 42，连续 5 轮验证集 mAP50–100 未改善会提前停止。训练结果在：
+
+```text
+experiments/runs/<运行名称>/
+  weights/best.pt    验证集 mAP50–100 最好的权重
+  weights/last.pt    最后一轮权重
+  results.csv       每轮指标
+  args.yaml         完整训练参数
+  run_config.json   运行摘要
+```
+
+如果要按已选中的一组 Sobol 参数微调原始检测权重，可执行：
+
+```powershell
+.\run_training.ps1 --weights .\weights\broken_insulator_yolov9s_best.pt --epochs 100 --min-epochs 70 --patience 5 --lr0 0.0007954325169979226 --weight-decay 0.00018635605256688492 --mosaic 0.41148942708969116 --scale 0.2758296489715576 --lrf 0.1 --warmup-epochs 1 --close-mosaic 0 --name sobol-retrain
+```
+
+这组命令固定使用已选参数，不重新运行超参数搜索；至少训练 70 轮，上限 100 轮。新的训练结果受设备和运行环境影响，不保证复现历史分数。
+
+训练后合成一份自己的优化权重：
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\average_weights.py --base .\weights\broken_insulator_yolov9s_best.pt --tuned .\experiments\runs\sobol-retrain\weights\best.pt --fraction 0.25 --output .\weights\my_optimized.pt
+.\run_detection.ps1 --weights .\weights\my_optimized.pt
+```
+
+脚本会检查类别、参数形状并记录父权重哈希。新权重需要重新评价。
+
+## 评价与已有结果
+
+运行优化版及基线测试：
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\evaluate.py --profile optimized --split test --device auto --output .\reports\optimized.json
+.\.venv\Scripts\python.exe .\scripts\evaluate.py --profile baseline --split test --device auto --output .\reports\baseline.json
+```
+
+评价默认候选置信度 0.001；图像级评价会在验证集选择阈值，再应用到测试集。加 `--skip-binary` 只评价检测框，速度更快。
+
+mAP50–100 是 IoU 0.50、0.55、…、1.00 共 11 档 AP 的均值，为本项目自定义指标。标准指标 mAP50–95 同时保留。训练按验证集 mAP50–100 选择 best.pt。
+
+2026-11-28 同机 RTX 4090 历史复测，同一 304 张测试图：
+
+| 指标 | 原始版 | 优化版 |
 |---|---:|---:|
-| 实际有破损，160 张 | 153 | 7 |
-| 实际无破损，144 张 | 9 | 135 |
+| mAP50–100 | 0.46423 | 0.49161 |
+| mAP50–95 | 0.51065 | 0.54078 |
+| AP50 | 0.90893 | 0.92717 |
+| Precision | 0.93941 | 0.92295 |
+| Recall | 0.84071 | 0.87168 |
+| AP100 | 0 | 0 |
+| 处理时间，ms/图 | 2.92 | 21.47 |
 
-漏掉的是 7 张有破损的图，额外要查看的是 9 张无破损图。若一张图有三处破损、只检出一处，图像层面已经命中，另外两处仍会影响框召回。换航线时，可用当地验证图按可接受的漏报和误报数重新选阈值。[图像与框指标](results/test.json)
+mAP50–100 增加约 2.74 个百分点。处理时间是历史预处理、推理、后处理耗时之和，不含数据读取和启动；额外视图推理计入后处理。不是本机 CPU 测速。
 
-## 用一张照片运行
+原始记录在 `evidence/replay-summary.json`。2026-12-01 已用发布目录的代码和权重在 CPU 完整复测同一测试集：原始版 mAP50–100 为 0.464229，优化版为 0.491630；与历史结果一致，详见 `evidence/sync-verification-20261201.json`。训练入口也通过了 1 轮小样本试跑，该试跑只验证流程。
 
-推荐 Python 3.11。在仓库根目录安装依赖，将命令中的图片路径换成自己的 JPG 或 PNG。输出目录里会同时生成标注图和包含像素坐标的 JSON。
+这些是单 seed 的探索性结果；探索期间反复查看过测试集，不能当成完全独立、无偏的确认性提升。还需要多种子和外部数据验证。优化版的图像级指标不能沿用基线数值。
 
-```bash
-python -m pip install -r requirements.txt
-python scripts/predict.py --source photo.jpg --device cpu
+## 权重和导出
+
+| 文件 | 用途 |
+|---|---|
+| weights/broken_insulator_yolov9s_optimized.pt | 默认优化检测权重 |
+| weights/broken_insulator_yolov9s_best.pt | 原始检测权重、微调起点和对照 |
+| weights/yolov9s.pt | COCO 预训练初始化权重 |
+
+三份均为同一 YOLOv9s 网络。哈希见 `weights/README.md` 和 `RELEASE_INFO.json`。
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\export_model.py --weights .\weights\broken_insulator_yolov9s_optimized.pt --imgsz 832
 ```
 
-## 数据与方法
+ONNX 导出只包含单次网络前向，不包含本包的八视图和融合逻辑。导出结果尚未做精度等价验证，不能直接声称具有完整优化流程的分数。
 
-原始数据包含 1,600 张图。转换时只保留破损框，同时保留无破损图片，用这些图片观察误报。原始测试划分保持固定，其余样本按 seed 42 分出验证集。[ModelScope 数据页](https://modelscope.cn/datasets/yxizhong/insulator_data)
+## 文件位置
 
-| 划分 | 图像 | 含破损图 | 无破损图 | 破损框 |
-|---|---:|---:|---:|---:|
-| 训练 | 1,167 | 563 | 604 | 780 |
-| 验证 | 129 | 62 | 67 | 87 |
-| 测试 | 304 | 160 | 144 | 226 |
+| 位置 | 内容 |
+|---|---|
+| scripts/predict.py / run_detection.ps1 | 检测入口 |
+| scripts/train.py / run_training.ps1 | 训练入口 |
+| scripts/evaluate.py | 框指标及图像级评价 |
+| scripts/optimization.py | 八视图与框融合 |
+| scripts/average_weights.py | 权重插值 |
+| configs/optimized.json | 优化检测配置 |
+| weights/ | 三份 YOLOv9s 权重 |
+| input/images/ | 检测输入 |
+| outputs/detection/ | 检测输出 |
+| experiments/runs/ | 本地训练输出 |
+| evidence/ | 公开实验摘要 |
 
-## 测试表现
+VS Code 的 F5 菜单可选择检测、训练或环境检查。默认路径按脚本所在项目目录定位，可移动整个文件夹；命令行显式传入的相对路径按当前终端目录解析。项目不包含盘符或服务器目录依赖。
 
-| 评价对象 | 指标 | 结果 |
-|---|---|---:|
-| 破损框 | Precision / Recall | 0.9392 / 0.8407 |
-| 破损框 | mAP50 / mAP50–95 | 0.90890 / 0.51065 |
-| 整张图 | 灵敏度 / 特异度 | 0.95625 / 0.93750 |
-| 整张图 | F1 / 正常图误报率 | 0.95031 / 0.06250 |
+## 数据与软件许可
 
-若一张图里有多处破损，只框出其中一处也会触发图像告警。这解释了为什么图像灵敏度会高于框召回率。[结果记录](results/test.json)
+数据由 ModelScope 单独下载；使用前核实数据来源及授权。项目依赖的许可说明见 `THIRD_PARTY_NOTICES.md`。代码继续沿用本仓库的 LICENSE，已有来源说明保留在 NOTICE.md。
 
-## 重做实验
+## 分享缘起
 
-将解压后的数据放在 `datasets/source/insulator_data/`，其下应能找到 `detect/images` 和 `detect/labels`。将官方 YOLOv9s 初始化权重放在 `weights/yolov9s.pt`。训练使用 AdamW、初始学习率 0.003、batch 8，共 100 轮。
-
-```bash
-python scripts/prepare_insulator_damage.py
-python scripts/train.py --seed 42
-python scripts/evaluate.py --weights weights/broken_insulator_yolov9s_best.pt --split test
-```
-
-最后一条命令复核随附权重。评估自己训练的模型时，将路径替换为该次运行的 `best.pt`。单种子成绩适用于这套数据。迁移时可先抽一批无破损图，重新确定可接受的误报率。[Ultralytics](https://github.com/ultralytics/ultralytics)
-
----
-
-**分享缘起**　代码编写、实验运行和结果整理主要由 AI 完成。出于个人兴趣把过程留下来，希望能给正在做小型检测课题的人，一种从标注走到告警的做法。
+代码编写、实验运行和结果整理主要由 AI 完成。出于个人兴趣分享这套过程，希望能给小型检测课题和毕业设计提供一些可借鉴的思路。
 
 ## 发布下载
 
-当前整理版提供完整代码包、仓库内随附的模型与结果，以及 SHA256 校验文件。
+GitHub Releases 和自建 Git Releases 保留各次发布版本，下载时请选择本次优化版标签，旧版数据仅作为历史记录。
 
-- [GitHub Releases](https://github.com/xuyu-001/broken-insulator-yolov9s/releases)
-- [自建 Git Releases](https://git.xuyu001.work/xuyu/broken-insulator-yolov9s/releases)
+- GitHub Releases：https://github.com/xuyu-001/broken-insulator-yolov9s/releases
+- 自建 Git Releases：https://git.xuyu001.work/xuyu/broken-insulator-yolov9s/releases

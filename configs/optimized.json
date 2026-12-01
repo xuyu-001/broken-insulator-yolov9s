@@ -1,0 +1,12 @@
+{
+  "algorithm": "YOLOv9s weight averaging and eight-view weighted box fusion",
+  "weights": "weights/broken_insulator_yolov9s_optimized.pt",
+  "imgsz": 832,
+  "candidate_conf": 0.001,
+  "display_conf": 0.14,
+  "nms_iou": 0.45,
+  "fusion_iou": 0.75,
+  "views": [[1.0, true], [0.75, false], [0.75, true], [0.83, false], [0.83, true], [0.92, false], [0.92, true]],
+  "weight_average": {"baseline_fraction": 0.75, "finetuned_fraction": 0.25},
+  "sha256": "a5b457143d954ab73357f3531fdfd3c7f3a3ddef147ccfda57313af25b45dac8"
+}

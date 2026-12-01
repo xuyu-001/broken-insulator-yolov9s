@@ -1,0 +1,76 @@
+{
+  "baseline_test": {
+    "settings": {
+      "imgsz": 640,
+      "iou": 0.6,
+      "augment": false
+    },
+    "metrics": {
+      "metrics/precision(B)": 0.9394137247072704,
+      "metrics/recall(B)": 0.8407079646017699,
+      "metrics/mAP50(B)": 0.9089294548838377,
+      "metrics/mAP50-95(B)": 0.5106475234404197,
+      "metrics/mAP50-100(B)": 0.46422502130947246,
+      "metrics/AP100(B)": 0.0,
+      "fitness": 0.46422502130947246
+    },
+    "split": "test",
+    "seconds": 10.229821667000124,
+    "speed_ms_per_image": {
+      "preprocess": 0.4074655197405563,
+      "inference": 2.002059976975913,
+      "loss": 0.0007201611829917678,
+      "postprocess": 0.5055768322370412
+    }
+  },
+  "selected_validation": {
+    "settings": {
+      "imgsz": 832,
+      "views": "eight",
+      "fusion_iou": 0.75,
+      "nms_iou": 0.45
+    },
+    "split": "val",
+    "metrics": {
+      "metrics/precision(B)": 0.9502857586380937,
+      "metrics/recall(B)": 0.8788842413070334,
+      "metrics/mAP50(B)": 0.9298582561576106,
+      "metrics/mAP50-95(B)": 0.5870259732014311,
+      "metrics/mAP50-100(B)": 0.5336599756376647,
+      "metrics/AP100(B)": 0.0,
+      "fitness": 0.5336599756376647
+    },
+    "speed_ms_per_image": {
+      "preprocess": 0.6407503023229207,
+      "inference": 3.515389798451011,
+      "loss": 0.0007155891481918724,
+      "postprocess": 23.212745147286693
+    }
+  },
+  "selected_test": {
+    "settings": {
+      "imgsz": 832,
+      "views": "eight",
+      "fusion_iou": 0.75,
+      "nms_iou": 0.45
+    },
+    "split": "test",
+    "metrics": {
+      "metrics/precision(B)": 0.922947648574025,
+      "metrics/recall(B)": 0.8716814159292036,
+      "metrics/mAP50(B)": 0.9271666451529227,
+      "metrics/mAP50-95(B)": 0.5407760448950503,
+      "metrics/mAP50-100(B)": 0.49161458626822746,
+      "metrics/AP100(B)": 0.0,
+      "fitness": 0.49161458626822746
+    },
+    "speed_ms_per_image": {
+      "preprocess": 0.6453505789449453,
+      "inference": 1.996401029605235,
+      "loss": 0.0006420986820605896,
+      "postprocess": 18.832303904606295
+    }
+  },
+  "test_delta": 0.027389564958754997,
+  "target_met": true
+}

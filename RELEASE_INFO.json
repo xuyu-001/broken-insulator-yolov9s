@@ -1,0 +1,82 @@
+{
+  "release": "broken-insulator-yolov9s",
+  "updated_at": "2026-12-01",
+  "algorithm": "YOLOv9s",
+  "task": "single-class direct broken-insulator detection",
+  "default_inference": "optimized",
+  "optimization": "75% baseline / 25% Sobol-finetuned weights; 832 input; eight views; confidence-weighted box fusion",
+  "inference_config": "configs/optimized.json",
+  "dataset_included": false,
+  "python_environment_included": false,
+  "historical_experiments_included": false,
+  "sample_images": 4,
+  "training_selection_metric": "mAP50-100",
+  "released_checkpoint_test_metrics": {
+    "baseline": {
+      "metrics/precision(B)": 0.939194500900886,
+      "metrics/recall(B)": 0.8407079646017699,
+      "metrics/mAP50(B)": 0.9088980979371278,
+      "metrics/mAP50-95(B)": 0.5106516828888982,
+      "metrics/mAP50-100(B)": 0.46422880262627103,
+      "metrics/AP100(B)": 0,
+      "fitness": 0.46422880262627103
+    },
+    "optimized": {
+      "metrics/precision(B)": 0.9246771687903877,
+      "metrics/recall(B)": 0.8691156620295214,
+      "metrics/mAP50(B)": 0.9272024792756667,
+      "metrics/mAP50-95(B)": 0.5407930887888228,
+      "metrics/mAP50-100(B)": 0.4916300807171117,
+      "metrics/AP100(B)": 0,
+      "fitness": 0.4916300807171117
+    }
+  },
+  "metric_provenance": "evidence/sync-verification-20261201.json",
+  "historical_gpu_replay": "evidence/replay-summary.json",
+  "weights": [
+    {
+      "role": "default-optimized-detector",
+      "path": "weights/broken_insulator_yolov9s_optimized.pt",
+      "bytes": 15255832,
+      "sha256": "a5b457143d954ab73357f3531fdfd3c7f3a3ddef147ccfda57313af25b45dac8"
+    },
+    {
+      "role": "baseline-detector",
+      "path": "weights/broken_insulator_yolov9s_best.pt",
+      "bytes": 15170049,
+      "sha256": "3b25e6a20b521d7437b2a6f862a7c33536f191d9b141b96f763f12cb308c36a6"
+    },
+    {
+      "role": "training-initialization",
+      "path": "weights/yolov9s.pt",
+      "bytes": 15389259,
+      "sha256": "67731fc88bb6782fbb4f32703a2cac052acd65148b65c9e67161fe13536c2ffc"
+    }
+  ],
+  "checks": {
+    "optimized_detection_four_images": "pass",
+    "full_304_image_test_optimized": "pass",
+    "full_304_image_test_baseline": "pass",
+    "training_smoke_one_epoch": "pass",
+    "python_syntax_and_help": "pass",
+    "powershell_syntax": "pass",
+    "fusion_original_parity": "pass",
+    "view_geometry_and_padding": "pass",
+    "weight_averaging_roundtrip_and_no_overwrite": "pass",
+    "portable_moved_folder": "pass: optimized and baseline, four images each, no bundled environment or data",
+    "hardcoded_machine_paths_in_shipped_text": 0
+  },
+  "first_run": [
+    "setup_environment.ps1",
+    "run_detection.ps1"
+  ],
+  "training_setup": "setup_data.ps1",
+  "training_entry": "run_training.ps1",
+  "project_license": "See existing LICENSE (GNU AGPL v3)",
+  "caveats": [
+    "Single seed, repeated test reuse during exploration",
+    "No independent confirmatory evaluation",
+    "ONNX covers single-network forward only; full optimization export parity unverified"
+  ],
+  "checkpoint_metadata_provenance": "evidence/checkpoint-provenance.json"
+}
